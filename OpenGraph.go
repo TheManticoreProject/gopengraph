@@ -732,10 +732,8 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 		Edges []ogEdge `json:"edges"`
 	}
 	var openGraphDocument struct {
-		Graph    ogGraph `json:"graph"`
-		Metadata struct {
-			SourceKind string `json:"source_kind"`
-		} `json:"metadata"`
+		Graph    ogGraph         `json:"graph"`
+		Metadata json.RawMessage `json:"metadata"`
 	}
 
 	if err := decodeJSONWithNumbers(jsonData, &openGraphDocument); err != nil {
@@ -749,8 +747,26 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 		return fmt.Errorf("graph.edges must be an array")
 	}
 
-	if node.IsReservedKind(openGraphDocument.Metadata.SourceKind) {
-		return fmt.Errorf("source_kind %q must not use the reserved tag_ prefix", openGraphDocument.Metadata.SourceKind)
+	var sourceKind string
+	if openGraphDocument.Metadata != nil {
+		var metadata map[string]json.RawMessage
+		if err := json.Unmarshal(openGraphDocument.Metadata, &metadata); err != nil {
+			return fmt.Errorf("metadata must be an object: %w", err)
+		}
+		if metadata == nil {
+			return fmt.Errorf("metadata must be an object")
+		}
+		for key, value := range metadata {
+			if key != "source_kind" {
+				return fmt.Errorf("unsupported metadata field %q", key)
+			}
+			if err := json.Unmarshal(value, &sourceKind); err != nil {
+				return fmt.Errorf("invalid metadata.source_kind: %w", err)
+			}
+		}
+	}
+	if node.IsReservedKind(sourceKind) {
+		return fmt.Errorf("source_kind %q must not use the reserved tag_ prefix", sourceKind)
 	}
 
 	// Stage collection changes independently. Import only mutates newly built
@@ -760,8 +776,8 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 	staged.edges = slices.Clone(g.edges)
 
 	// Adopt source_kind if not already set
-	if staged.sourceKind == "" && openGraphDocument.Metadata.SourceKind != "" {
-		staged.sourceKind = openGraphDocument.Metadata.SourceKind
+	if staged.sourceKind == "" {
+		staged.sourceKind = sourceKind
 	}
 
 	// Import nodes first
