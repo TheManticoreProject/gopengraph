@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/TheManticoreProject/gopengraph/edge"
 	"github.com/TheManticoreProject/gopengraph/node"
@@ -370,6 +371,7 @@ func (g *OpenGraph) SetSourceKind(sourceKind string) {
 // Graph operations
 
 // FindPaths finds all paths between two nodes using BFS after performing validation checks.
+// Paths are distinct sequences of node IDs with no repeated node.
 //
 // It verifies that the start and end nodes exist in the graph,
 // and that the start and end nodes have valid IDs. If any validation fails,
@@ -398,32 +400,23 @@ func (g *OpenGraph) FindPaths(startID, endID string, maxDepth int) [][]string {
 	}
 
 	var paths [][]string
-	visited := make(map[string]bool)
-	queue := []struct {
-		id   string
-		path []string
-	}{{startID, []string{startID}}}
-	visited[startID] = true
-
-	for len(queue) > 0 && len(queue[0].path) <= maxDepth {
+	queue := [][]string{{startID}}
+	for len(queue) > 0 && len(queue[0]) <= maxDepth {
 		current := queue[0]
 		queue = queue[1:]
 
-		for _, edge := range g.GetEdgesFromNode(current.id) {
-			nextID := edge.GetEndNodeID()
-			if !visited[nextID] {
-				newPath := append([]string{}, current.path...)
-				newPath = append(newPath, nextID)
-
-				if nextID == endID {
-					paths = append(paths, newPath)
-				} else {
-					visited[nextID] = true
-					queue = append(queue, struct {
-						id   string
-						path []string
-					}{nextID, newPath})
-				}
+		seenNeighbors := make(map[string]bool)
+		for _, e := range g.GetEdgesFromNode(current[len(current)-1]) {
+			nextID := e.GetEndNodeID()
+			if seenNeighbors[nextID] || slices.Contains(current, nextID) {
+				continue
+			}
+			seenNeighbors[nextID] = true
+			nextPath := append(slices.Clone(current), nextID)
+			if nextID == endID {
+				paths = append(paths, nextPath)
+			} else if len(nextPath) <= maxDepth {
+				queue = append(queue, nextPath)
 			}
 		}
 	}

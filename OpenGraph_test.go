@@ -1,6 +1,7 @@
 package gopengraph_test
 
 import (
+	"reflect"
 	"testing"
 
 	"encoding/json"
@@ -331,5 +332,36 @@ func TestJSONioInvolution(t *testing.T) {
 	}
 	if !importedGraph.Equal(graph) {
 		t.Errorf("Expected graphs to be equal")
+	}
+}
+
+func TestFindPathsThroughSharedNode(t *testing.T) {
+	g := gopengraph.NewOpenGraph("")
+	for _, id := range []string{"S", "A", "B", "C", "T"} {
+		n, err := node.NewNode(id, nil, nil)
+		if err != nil || !g.AddNode(n) {
+			t.Fatalf("add node %s: %v", id, err)
+		}
+	}
+	for _, pair := range [][2]string{{"S", "A"}, {"S", "B"}, {"A", "C"}, {"B", "C"}, {"C", "T"}, {"C", "A"}} {
+		e, err := edge.NewEdge(pair[0], pair[1], "Links", nil)
+		if err != nil || !g.AddEdge(e) {
+			t.Fatalf("add edge %v: %v", pair, err)
+		}
+	}
+	parallel, err := edge.NewEdge("C", "T", "Connects", nil)
+	if err != nil || !g.AddEdge(parallel) {
+		t.Fatalf("add parallel edge: %v", err)
+	}
+
+	want := [][]string{{"S", "A", "C", "T"}, {"S", "B", "C", "T"}}
+	if got := g.FindPaths("S", "T", 5); !reflect.DeepEqual(got, want) {
+		t.Errorf("FindPaths with cycle and parallel edges = %v, want %v", got, want)
+	}
+	if got := g.FindPaths("S", "T", 3); !reflect.DeepEqual(got, want) {
+		t.Errorf("FindPaths at exact depth = %v, want %v", got, want)
+	}
+	if got := g.FindPaths("S", "T", 2); len(got) != 0 {
+		t.Errorf("FindPaths above depth limit = %v, want no paths", got)
 	}
 }
