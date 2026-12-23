@@ -59,11 +59,17 @@ func (p *Properties) HasProperty(key string) bool {
 	return exists
 }
 
+// GetAllProperties returns a copy of the properties, including slice storage.
 func (p *Properties) GetAllProperties() map[string]interface{} {
-	// Return a copy to prevent external modification
-	result := make(map[string]interface{})
-	for k, v := range p.Properties {
-		result[k] = v
+	result := make(map[string]interface{}, len(p.Properties))
+	for key, value := range p.Properties {
+		v := reflect.ValueOf(value)
+		if v.Kind() == reflect.Slice && !v.IsNil() {
+			copy := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
+			reflect.Copy(copy, v)
+			value = copy.Interface()
+		}
+		result[key] = value
 	}
 	return result
 }

@@ -379,3 +379,27 @@ func TestJSONNumberProperties(t *testing.T) {
 		}
 	}
 }
+
+func TestPropertySnapshotsDoNotShareSliceStorage(t *testing.T) {
+	type labels []string
+	p := properties.NewPropertiesFromMap(map[string]interface{}{
+		"labels": labels{"original"},
+		"mixed":  []interface{}{1, float64(2)},
+		"nil":    []string(nil),
+		"empty":  []string{},
+	})
+	snapshot := p.GetAllProperties()
+	snapshot["labels"].(labels)[0] = "snapshot edit"
+	snapshot["mixed"].([]interface{})[0] = 9
+	p.ToDict()["labels"].(labels)[0] = "dictionary edit"
+
+	if got := p.GetProperty("labels").(labels)[0]; got != "original" {
+		t.Errorf("stored label changed to %q", got)
+	}
+	if got := p.GetProperty("mixed").([]interface{})[0]; got != 1 {
+		t.Errorf("stored number changed to %v", got)
+	}
+	if snapshot["nil"].([]string) != nil || snapshot["empty"].([]string) == nil {
+		t.Error("snapshot did not preserve the difference between nil and empty slices")
+	}
+}
