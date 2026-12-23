@@ -176,8 +176,18 @@ func (e Endpoint) Equal(other Endpoint) bool {
 	if len(e.propertyMatchers) != len(other.propertyMatchers) {
 		return false
 	}
-	for i := range e.propertyMatchers {
-		if !e.propertyMatchers[i].equal(other.propertyMatchers[i]) {
+	// Matchers are combined with AND, so their order is irrelevant.
+	matched := make([]bool, len(other.propertyMatchers))
+	for _, matcher := range e.propertyMatchers {
+		found := false
+		for i, candidate := range other.propertyMatchers {
+			if !matched[i] && matcher.equal(candidate) {
+				matched[i] = true
+				found = true
+				break
+			}
+		}
+		if !found {
 			return false
 		}
 	}
