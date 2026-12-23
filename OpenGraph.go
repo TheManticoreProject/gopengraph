@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/TheManticoreProject/gopengraph/edge"
 	"github.com/TheManticoreProject/gopengraph/node"
@@ -631,11 +632,25 @@ func importProperties(values map[string]interface{}) (*properties.Properties, er
 	return props, nil
 }
 
+func decodeJSONWithNumbers(data string, target interface{}) error {
+	decoder := json.NewDecoder(strings.NewReader(data))
+	decoder.UseNumber()
+	if err := decoder.Decode(target); err != nil {
+		return err
+	}
+	if strings.Trim(data[decoder.InputOffset():], " \t\r\n") != "" {
+		return fmt.Errorf("unexpected data after JSON value")
+	}
+	return nil
+}
+
 // FromJSON imports graph data from a JSON string and appends it to the current graph.
 //
 // It expects JSON following the BloodHound OpenGraph schema. Nodes are added first,
 // followed by edges. Existing nodes are left unchanged and duplicate edges are skipped.
 // Imported edges can reference nodes outside the local graph.
+// JSON numbers in properties and property matchers are stored as json.Number
+// to preserve their precision.
 //
 // If metadata.source_kind is present and the current graph has no source kind set,
 // it will be adopted. An error leaves the graph unchanged.
@@ -692,7 +707,7 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 			}
 			var decoded []propertyMatcher
 			if ep.PropertyMatchers != nil {
-				if err := json.Unmarshal(ep.PropertyMatchers, &decoded); err != nil {
+				if err := decodeJSONWithNumbers(string(ep.PropertyMatchers), &decoded); err != nil {
 					return edge.Endpoint{}, fmt.Errorf("invalid property_matchers: %w", err)
 				}
 			}
@@ -716,7 +731,7 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 		} `json:"metadata"`
 	}
 
-	if err := json.Unmarshal([]byte(jsonData), &openGraphDocument); err != nil {
+	if err := decodeJSONWithNumbers(jsonData, &openGraphDocument); err != nil {
 		return fmt.Errorf("failed to parse JSON: %w", err)
 	}
 

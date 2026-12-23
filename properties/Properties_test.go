@@ -1,6 +1,7 @@
 package properties_test
 
 import (
+	"encoding/json"
 	"math"
 	"reflect"
 	"testing"
@@ -332,6 +333,20 @@ func TestNonFinitePropertyValuesAreInvalid(t *testing.T) {
 	for _, value := range []interface{}{math.MaxFloat64, math.SmallestNonzeroFloat64, temperature(1.25)} {
 		if !p.IsPropertyValueValid(value) {
 			t.Errorf("finite property rejected: %v (%T)", value, value)
+		}
+	}
+}
+
+func TestJSONNumberProperties(t *testing.T) {
+	p := properties.NewProperties()
+	for _, value := range []interface{}{json.Number("1e1000"), []interface{}{json.Number("9007199254740993"), 1}} {
+		if !p.IsPropertyValueValid(value) {
+			t.Errorf("JSON number rejected: %v", value)
+		}
+	}
+	for _, value := range []interface{}{json.Number(""), json.Number("NaN"), json.Number("01"), []interface{}{json.Number("1"), "2"}} {
+		if p.IsPropertyValueValid(value) {
+			t.Errorf("invalid JSON numeric property accepted: %v (%T)", value, value)
 		}
 	}
 }
