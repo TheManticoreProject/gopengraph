@@ -635,6 +635,7 @@ func importProperties(values map[string]interface{}) (*properties.Properties, er
 //
 // It expects JSON following the BloodHound OpenGraph schema. Nodes are added first,
 // followed by edges. Existing nodes are left unchanged and duplicate edges are skipped.
+// Imported edges can reference nodes outside the local graph.
 //
 // If metadata.source_kind is present and the current graph has no source kind set,
 // it will be adopted. An error leaves the graph unchanged.
@@ -756,8 +757,10 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 		if err != nil {
 			return fmt.Errorf("invalid edge (kind '%s'): %w", e.Kind, err)
 		}
-		// Append semantics: skip duplicates and require id-matched nodes to exist
-		_ = staged.AddEdge(newEdge)
+		// Imported edges may refer to nodes supplied in another payload.
+		if !staged.HasEdge(newEdge) {
+			staged.AddEdgeWithoutValidation(newEdge)
+		}
 	}
 
 	*g = *staged

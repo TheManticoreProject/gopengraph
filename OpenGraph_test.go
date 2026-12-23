@@ -482,3 +482,29 @@ func TestFromJSONLeavesGraphUnchangedOnFailure(t *testing.T) {
 		t.Fatalf("successful retry did not commit the staged changes: %v", err)
 	}
 }
+
+func TestFromJSONPreservesExternalIDEdges(t *testing.T) {
+	const payload = `{"graph":{"nodes":[],"edges":[{"kind":"Links","start":{"value":"A"},"end":{"value":"B"}}]}}`
+	g := gopengraph.NewOpenGraph("")
+	for i := 0; i < 2; i++ {
+		if err := g.FromJSON(payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e, err := edge.NewEdge("A", "B", "Links", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.GetNodeCount() != 0 || g.GetEdgeCount() != 1 || !g.HasEdge(e) {
+		t.Fatalf("edge-only import = %v, want exactly one A-to-B edge", g)
+	}
+
+	exported, err := g.ExportJSON(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roundTrip := gopengraph.NewOpenGraph("")
+	if err := roundTrip.FromJSON(exported); err != nil || !roundTrip.Equal(g) {
+		t.Fatalf("edge-only export did not round-trip: %v", err)
+	}
+}
