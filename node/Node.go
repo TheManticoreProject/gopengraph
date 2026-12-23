@@ -39,6 +39,9 @@ func NewNode(id string, kinds []string, p *properties.Properties) (*Node, error)
 	if id == "" {
 		return nil, fmt.Errorf("node ID cannot be empty")
 	}
+	if strings.ContainsRune(id, ':') {
+		return nil, fmt.Errorf("node ID %q cannot contain a colon", id)
+	}
 
 	if len(kinds) > MaxKinds {
 		return nil, fmt.Errorf("node cannot have more than %d kinds, got %d", MaxKinds, len(kinds))

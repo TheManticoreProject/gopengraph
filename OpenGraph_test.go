@@ -739,3 +739,18 @@ func TestGraphRejectsReservedSourceKindAtJSONBoundary(t *testing.T) {
 		t.Fatal("import accepted a reserved source kind")
 	}
 }
+
+func TestNodeIDRejectsColons(t *testing.T) {
+	const id = "asset:123"
+	if _, err := node.NewNode(id, nil, nil); err == nil || !strings.Contains(err.Error(), "colon") {
+		t.Errorf("NewNode(%q) = %v, want a colon error", id, err)
+	}
+	const payload = `{"graph":{"nodes":[{"id":"asset:123","kinds":[]}],"edges":[]}}`
+	g := gopengraph.NewOpenGraph("")
+	if err := g.FromJSON(payload); err == nil || !strings.Contains(err.Error(), id) || !strings.Contains(err.Error(), "colon") {
+		t.Errorf("FromJSON = %v, want a colon error identifying %q", err, id)
+	}
+	if g.GetNodeCount() != 0 {
+		t.Error("invalid node ID changed the graph")
+	}
+}
