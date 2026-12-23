@@ -88,8 +88,14 @@ func (p *Properties) IsPropertyValueValid(value interface{}) bool {
 	case reflect.Slice, reflect.Array:
 		return isHomogeneousPrimitiveSequence(reflect.ValueOf(value))
 	default:
-		return primitiveCategory(value) != ""
+		return IsPrimitiveValueValid(value)
 	}
+}
+
+// IsPrimitiveValueValid reports whether value is an OpenGraph string, number,
+// or boolean. Property matchers use this narrower form of property validation.
+func IsPrimitiveValueValid(value interface{}) bool {
+	return primitiveCategory(value) != ""
 }
 
 // primitiveCategory classifies value into one of the OpenGraph primitive

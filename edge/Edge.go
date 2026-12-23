@@ -118,6 +118,12 @@ func (e Endpoint) Validate() error {
 			if m.Key == "" {
 				return fmt.Errorf("property matcher requires a non-empty key")
 			}
+			if m.Operator != "equals" {
+				return fmt.Errorf("property matcher %q has unsupported operator %q", m.Key, m.Operator)
+			}
+			if !properties.IsPrimitiveValueValid(m.Value) {
+				return fmt.Errorf("property matcher %q requires a string, number, or boolean value", m.Key)
+			}
 		}
 	default:
 		return fmt.Errorf("unsupported match_by %q", e.matchBy)
