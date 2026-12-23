@@ -508,3 +508,23 @@ func TestFromJSONPreservesExternalIDEdges(t *testing.T) {
 		t.Fatalf("edge-only export did not round-trip: %v", err)
 	}
 }
+
+func TestFromJSONRejectsConflictingEndpointFields(t *testing.T) {
+	for _, tc := range []struct {
+		endpoint string
+		field    string
+		strategy string
+	}{
+		{`{"match_by":"property","value":"ignored","property_matchers":[{"key":"label","operator":"equals","value":"A"}]}`, "value", "property"},
+		{`{"match_by":"property","value":null,"property_matchers":[{"key":"label","operator":"equals","value":"A"}]}`, "value", "property"},
+		{`{"value":"A","property_matchers":[]}`, "property_matchers", "id"},
+		{`{"match_by":"id","value":"A","property_matchers":null}`, "property_matchers", "id"},
+		{`{"match_by":"name","value":"A","property_matchers":[]}`, "property_matchers", "name"},
+	} {
+		payload := `{"graph":{"nodes":[],"edges":[{"kind":"Links","start":` + tc.endpoint + `,"end":{"value":"B"}}]}}`
+		err := gopengraph.NewOpenGraph("").FromJSON(payload)
+		if err == nil || !strings.Contains(err.Error(), tc.field+` is forbidden with match_by "`+tc.strategy+`"`) {
+			t.Errorf("FromJSON with endpoint %s = %v, want an error naming the conflict", tc.endpoint, err)
+		}
+	}
+}
