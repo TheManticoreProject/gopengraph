@@ -1,6 +1,7 @@
 package edge_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/TheManticoreProject/gopengraph/edge"
@@ -306,4 +307,29 @@ func TestEdgeEqualAcrossMatchStrategies(t *testing.T) {
 // Helper function to check if a string contains a substring
 func contains(s, substr string) bool {
 	return s != "" && substr != "" && s != substr && len(s) > len(substr) && s[len(s)-1] != substr[0]
+}
+
+func TestPropertyMatcherValidation(t *testing.T) {
+	for _, tc := range []struct {
+		operator string
+		value    interface{}
+		valid    bool
+	}{
+		{"equals", "", true},
+		{"equals", false, true},
+		{"equals", 0, true},
+		{"equals", 1.5, true},
+		{"contains", "x", false},
+		{"", "x", false},
+		{"equals", nil, false},
+		{"equals", []string{"x"}, false},
+		{"equals", map[string]string{"x": "y"}, false},
+		{"equals", math.Inf(1), false},
+	} {
+		start := edge.NewEndpointByProperty([]edge.PropertyMatcher{{Key: "label", Operator: tc.operator, Value: tc.value}}, "")
+		_, err := edge.NewEdgeWithEndpoints(start, edge.NewEndpointByID("A"), "Links", nil)
+		if (err == nil) != tc.valid {
+			t.Errorf("matcher %q %v (%T): got %v, valid = %t", tc.operator, tc.value, tc.value, err, tc.valid)
+		}
+	}
 }
