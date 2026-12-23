@@ -574,3 +574,41 @@ func TestNumericPropertyMatcherSurvivesJSONRoundTrip(t *testing.T) {
 		t.Fatal("numeric matcher changed edge identity after JSON round trip")
 	}
 }
+
+func TestFromJSONPreservesLargeNumbers(t *testing.T) {
+	const payload = `{"graph":{"nodes":[{"id":"A","kinds":[],"properties":{"n":9007199254740993,"numbers":[1,9007199254740993,0.5]}}],
+		"edges":[{"kind":"Links","start":{"value":"A"},"end":{"match_by":"property","property_matchers":[{"key":"n","operator":"equals","value":-9007199254740993}]},
+			"properties":{"n":18446744073709551617}}]}}`
+	g := gopengraph.NewOpenGraph("")
+	if err := g.FromJSON(payload + " \n\t\r"); err != nil {
+		t.Fatal(err)
+	}
+	n := g.GetNode("A")
+	if got := n.GetProperty("n"); got != json.Number("9007199254740993") {
+		t.Errorf("node property = %v (%T)", got, got)
+	}
+	if got, want := n.GetProperty("numbers"), []interface{}{json.Number("1"), json.Number("9007199254740993"), json.Number("0.5")}; !reflect.DeepEqual(got, want) {
+		t.Errorf("numeric array = %v, want %v", got, want)
+	}
+	e := g.GetEdgesByKind("Links")[0]
+	if got := e.GetProperty("n"); got != json.Number("18446744073709551617") {
+		t.Errorf("edge property = %v (%T)", got, got)
+	}
+	if got := e.GetEnd().GetPropertyMatchers()[0].Value; got != json.Number("-9007199254740993") {
+		t.Errorf("matcher value = %v (%T)", got, got)
+	}
+	data, err := g.ExportJSON(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(data, `"n": 9007199254740993`) ||
+		!strings.Contains(data, `"n": 18446744073709551617`) ||
+		!strings.Contains(data, `"value": -9007199254740993`) {
+		t.Errorf("export lost numeric precision: %s", data)
+	}
+	for _, suffix := range []string{" {}", " trailing", "\u00A0"} {
+		if err := g.FromJSON(payload + suffix); err == nil {
+			t.Errorf("accepted trailing data %q", suffix)
+		}
+	}
+}

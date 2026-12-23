@@ -1,6 +1,7 @@
 package properties
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"reflect"
@@ -104,6 +105,16 @@ func IsPrimitiveValueValid(value interface{}) bool {
 func primitiveCategory(value interface{}) string {
 	if value == nil {
 		return ""
+	}
+
+	if number, ok := value.(json.Number); ok {
+		if number == "" {
+			return ""
+		}
+		if _, err := json.Marshal(number); err != nil {
+			return ""
+		}
+		return "number"
 	}
 
 	v := reflect.ValueOf(value)
