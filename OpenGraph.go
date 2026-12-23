@@ -619,6 +619,17 @@ func (g *OpenGraph) ExportToFile(filename string) error {
 
 // Graph imports
 
+func importProperties(values map[string]interface{}) (*properties.Properties, error) {
+	props := properties.NewProperties()
+	for key, value := range values {
+		if !props.IsPropertyValueValid(value) {
+			return nil, fmt.Errorf("invalid property %q: unsupported value of type %T", key, value)
+		}
+		props.SetProperty(key, value)
+	}
+	return props, nil
+}
+
 // FromJSON imports graph data from a JSON string and appends it to the current graph.
 //
 // It expects JSON following the BloodHound OpenGraph schema. Nodes are added first,
@@ -705,11 +716,9 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 		if n.Kinds == nil {
 			return fmt.Errorf("graph.nodes[%d].kinds must be an array", i)
 		}
-		var props *properties.Properties
-		if n.Properties != nil {
-			props = properties.NewPropertiesFromMap(n.Properties)
-		} else {
-			props = properties.NewProperties()
+		props, err := importProperties(n.Properties)
+		if err != nil {
+			return fmt.Errorf("graph.nodes[%d] (node %q): %w", i, n.ID, err)
 		}
 
 		newNode, err := node.NewNode(n.ID, append([]string{}, n.Kinds...), props)
@@ -721,7 +730,7 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 	}
 
 	// Then import edges
-	for _, e := range openGraphDocument.Graph.Edges {
+	for i, e := range openGraphDocument.Graph.Edges {
 		startEndpoint, err := buildEndpoint(e.Start)
 		if err != nil {
 			return fmt.Errorf("invalid start endpoint for edge kind '%s': %w", e.Kind, err)
@@ -731,11 +740,9 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 			return fmt.Errorf("invalid end endpoint for edge kind '%s': %w", e.Kind, err)
 		}
 
-		var props *properties.Properties
-		if e.Properties != nil {
-			props = properties.NewPropertiesFromMap(e.Properties)
-		} else {
-			props = properties.NewProperties()
+		props, err := importProperties(e.Properties)
+		if err != nil {
+			return fmt.Errorf("graph.edges[%d] (edge of kind %q): %w", i, e.Kind, err)
 		}
 
 		newEdge, err := edge.NewEdgeWithEndpoints(startEndpoint, endEndpoint, e.Kind, props)

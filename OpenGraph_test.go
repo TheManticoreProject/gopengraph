@@ -436,3 +436,19 @@ func TestFromJSONRequiresGraphArrays(t *testing.T) {
 		}
 	}
 }
+
+func TestFromJSONInvalidPropertyReturnsError(t *testing.T) {
+	for _, tc := range []struct {
+		payload string
+		record  string
+	}{
+		{`{"graph":{"nodes":[{"id":"A","kinds":[],"properties":{"bad":null}}],"edges":[]}}`, "graph.nodes[0] (node \"A\")"},
+		{`{"graph":{"nodes":[{"id":"A","kinds":[]}],"edges":[{"kind":"Links","start":{"value":"A"},"end":{"value":"A"}},{"kind":"Links","start":{"value":"A"},"end":{"value":"A"},"properties":{"bad":[1,"two"]}}]}}`, "graph.edges[1] (edge of kind \"Links\")"},
+	} {
+		g := gopengraph.NewOpenGraph("")
+		err := g.FromJSON(tc.payload)
+		if err == nil || !strings.Contains(err.Error(), tc.record) || !strings.Contains(err.Error(), `"bad"`) {
+			t.Errorf("FromJSON(%s) = %v, want an error naming the record and property", tc.payload, err)
+		}
+	}
+}
