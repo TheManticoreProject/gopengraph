@@ -2,6 +2,7 @@ package gopengraph_test
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"encoding/json"
@@ -404,5 +405,34 @@ func TestLocalGraphOperationsRespectEndpointStrategies(t *testing.T) {
 	}
 	if !g.RemoveNodeByID("A") || g.GetEdgeCount() != 0 {
 		t.Errorf("removing A left ID-matched edges: %d edges remain", g.GetEdgeCount())
+	}
+}
+
+func TestFromJSONRequiresGraphArrays(t *testing.T) {
+	for _, tc := range []struct {
+		payload string
+		field   string
+	}{
+		{`{}`, "graph.nodes"},
+		{`null`, "graph.nodes"},
+		{`{"graph":null}`, "graph.nodes"},
+		{`{"graph":{"nodes":null,"edges":[]}}`, "graph.nodes"},
+		{`{"graph":{"edges":[]}}`, "graph.nodes"},
+		{`{"graph":{"nodes":[]}}`, "graph.edges"},
+		{`{"graph":{"nodes":[],"edges":null}}`, "graph.edges"},
+		{`{"graph":{"nodes":[{"id":"A"}],"edges":[]}}`, "graph.nodes[0].kinds"},
+		{`{"graph":{"nodes":[{"id":"A","kinds":null}],"edges":[]}}`, "graph.nodes[0].kinds"},
+	} {
+		g := gopengraph.NewOpenGraph("")
+		if err := g.FromJSON(tc.payload); err == nil || !strings.Contains(err.Error(), tc.field) {
+			t.Errorf("FromJSON(%s) = %v, want an error for %s", tc.payload, err, tc.field)
+		}
+	}
+
+	g := gopengraph.NewOpenGraph("")
+	for _, payload := range []string{`{"graph":{"nodes":[],"edges":[]}}`, `{"graph":{"nodes":[{"id":"A","kinds":[]}],"edges":[]}}`} {
+		if err := g.FromJSON(payload); err != nil {
+			t.Errorf("FromJSON(%s) rejected explicit empty arrays: %v", payload, err)
+		}
 	}
 }
