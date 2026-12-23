@@ -23,7 +23,6 @@
         "properties": {
           "displayname": "bob",
           "name": "BOB",
-          "objectid": "123",
           "property": "a"
         }
       },
@@ -36,7 +35,6 @@
         "properties": {
           "displayname": "alice",
           "name": "ALICE",
-          "objectid": "234",
           "property": "b"
         }
       }
