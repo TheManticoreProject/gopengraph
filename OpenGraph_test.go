@@ -692,3 +692,27 @@ func TestAddNodeRejectsNilAndUninitializedNodes(t *testing.T) {
 		t.Fatalf("graph no longer exports: %v", err)
 	}
 }
+
+func TestAddEdgeDeduplicatesReorderedPropertyMatchers(t *testing.T) {
+	g := gopengraph.NewOpenGraph("")
+	n, err := node.NewNode("A", nil, nil)
+	if err != nil || !g.AddNode(n) {
+		t.Fatalf("add node: %v", err)
+	}
+	label := edge.PropertyMatcher{Key: "label", Operator: "equals", Value: "Book"}
+	active := edge.PropertyMatcher{Key: "active", Operator: "equals", Value: true}
+	makeEdge := func(matchers ...edge.PropertyMatcher) *edge.Edge {
+		t.Helper()
+		e, err := edge.NewEdgeWithEndpoints(edge.NewEndpointByID("A"), edge.NewEndpointByProperty(matchers, ""), "Links", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	if !g.AddEdge(makeEdge(label, active)) || g.AddEdge(makeEdge(active, label)) {
+		t.Fatal("reordering matching criteria changed edge identity")
+	}
+	if !g.AddEdge(makeEdge(label, label)) {
+		t.Fatal("different matching criteria were treated as a duplicate")
+	}
+}
