@@ -365,3 +365,44 @@ func TestFindPathsThroughSharedNode(t *testing.T) {
 		t.Errorf("FindPaths above depth limit = %v, want no paths", got)
 	}
 }
+
+func TestLocalGraphOperationsRespectEndpointStrategies(t *testing.T) {
+	g := gopengraph.NewOpenGraph("")
+	for _, id := range []string{"A", "B"} {
+		n, err := node.NewNode(id, nil, nil)
+		if err != nil || !g.AddNode(n) {
+			t.Fatalf("add node %s: %v", id, err)
+		}
+	}
+	idA := edge.NewEndpointByID("A")
+	nameB := edge.NewEndpointByName("B", "")
+	property := edge.NewEndpointByProperty([]edge.PropertyMatcher{{Key: "name", Operator: "equals", Value: "B"}}, "")
+	external := edge.NewEndpointByID("external")
+	for _, pair := range [][2]edge.Endpoint{{idA, nameB}, {nameB, idA}, {idA, property}, {property, idA}, {idA, external}, {external, idA}} {
+		e, err := edge.NewEdgeWithEndpoints(pair[0], pair[1], "Links", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g.AddEdgeWithoutValidation(e)
+	}
+
+	if from, to := g.GetEdgesFromNode("B"), g.GetEdgesToNode("B"); len(from) != 0 || len(to) != 0 {
+		t.Errorf("name was treated as a local ID: from=%v to=%v", from, to)
+	}
+	if len(g.GetEdgesFromNode("A")) != 3 || len(g.GetEdgesToNode("A")) != 3 {
+		t.Error("adjacency should still include direct ID references to A")
+	}
+	if paths := g.FindPaths("A", "B", 3); len(paths) != 0 {
+		t.Errorf("unexpected path through unresolved endpoints: %v", paths)
+	}
+	components := g.GetConnectedComponents()
+	if len(components) != 2 || len(components[0]) != 1 || len(components[1]) != 1 {
+		t.Errorf("expected exactly two singleton components: %v", components)
+	}
+	if !g.RemoveNodeByID("B") || g.GetEdgeCount() != 6 {
+		t.Errorf("removing B changed edges that do not reference it by ID: %d edges remain", g.GetEdgeCount())
+	}
+	if !g.RemoveNodeByID("A") || g.GetEdgeCount() != 0 {
+		t.Errorf("removing A left ID-matched edges: %d edges remain", g.GetEdgeCount())
+	}
+}
