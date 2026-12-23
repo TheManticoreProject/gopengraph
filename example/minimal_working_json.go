@@ -15,7 +15,6 @@ func main() {
 	bobProps := properties.NewProperties()
 	bobProps.SetProperty("displayname", "bob")
 	bobProps.SetProperty("property", "a")
-	bobProps.SetProperty("objectid", "123")
 	bobProps.SetProperty("name", "BOB")
 
 	bobNode, _ := node.NewNode("123", []string{"Person", "Base"}, bobProps)
@@ -23,7 +22,6 @@ func main() {
 	aliceProps := properties.NewProperties()
 	aliceProps.SetProperty("displayname", "alice")
 	aliceProps.SetProperty("property", "b")
-	aliceProps.SetProperty("objectid", "234")
 	aliceProps.SetProperty("name", "ALICE")
 
 	aliceNode, _ := node.NewNode("234", []string{"Person", "Base"}, aliceProps)

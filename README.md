@@ -30,6 +30,8 @@ go get github.com/TheManticoreProject/gopengraph
 
 ## Examples
 
+Use the node’s top-level `id` for its identifier. BloodHound derives `objectid` from that field and reserves `objectid` in node properties. [BloodHound reserved node properties](https://bloodhound.specterops.io/opengraph/developer/nodes#reserved-properties)
+
 Here is an example of a Go program using the [gopengraph](https://github.com/TheManticoreProject/gopengraph) Go library to model the [Minimal Working JSON](https://bloodhound.specterops.io/opengraph/developer/graph-data) from the OpenGraph Schema documentation:
 
 ```go
@@ -50,7 +52,6 @@ func main() {
 	bobProps := properties.NewProperties()
 	bobProps.SetProperty("displayname", "bob")
 	bobProps.SetProperty("property", "a")
-	bobProps.SetProperty("objectid", "123")
 	bobProps.SetProperty("name", "BOB")
 
 	bobNode, _ := node.NewNode("123", []string{"Person", "Base"}, bobProps)
@@ -58,7 +59,6 @@ func main() {
 	aliceProps := properties.NewProperties()
 	aliceProps.SetProperty("displayname", "alice")
 	aliceProps.SetProperty("property", "b")
-	aliceProps.SetProperty("objectid", "234")
 	aliceProps.SetProperty("name", "ALICE")
 
 	aliceNode, _ := node.NewNode("234", []string{"Person", "Base"}, aliceProps)
@@ -111,7 +111,6 @@ This gives us the following [Minimal Working JSON](https://bloodhound.specterops
         "properties": {
           "displayname": "bob",
           "name": "BOB",
-          "objectid": "123",
           "property": "a"
         }
       },
@@ -124,7 +123,6 @@ This gives us the following [Minimal Working JSON](https://bloodhound.specterops
         "properties": {
           "displayname": "alice",
           "name": "ALICE",
-          "objectid": "234",
           "property": "b"
         }
       }
