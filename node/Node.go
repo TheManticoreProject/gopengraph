@@ -2,6 +2,8 @@ package node
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/TheManticoreProject/gopengraph/properties"
 )
@@ -25,6 +27,13 @@ type Node struct {
 // Source: https://bloodhound.specterops.io/opengraph/developer/nodes
 const MaxKinds = 3
 
+// IsReservedKind reports whether kind uses the case-insensitive tag_ prefix
+// reserved by BloodHound for node kinds.
+func IsReservedKind(kind string) bool {
+	const prefix = "tag_"
+	return len(kind) >= len(prefix) && strings.EqualFold(kind[:len(prefix)], prefix)
+}
+
 // NewNode creates a new Node instance
 func NewNode(id string, kinds []string, p *properties.Properties) (*Node, error) {
 	if id == "" {
@@ -35,9 +44,12 @@ func NewNode(id string, kinds []string, p *properties.Properties) (*Node, error)
 		return nil, fmt.Errorf("node cannot have more than %d kinds, got %d", MaxKinds, len(kinds))
 	}
 
-	if kinds == nil {
-		kinds = make([]string, 0)
+	for _, kind := range kinds {
+		if IsReservedKind(kind) {
+			return nil, fmt.Errorf("node kind %q must not use the reserved tag_ prefix", kind)
+		}
 	}
+	kinds = append([]string{}, kinds...)
 
 	if p == nil {
 		p = properties.NewProperties()
@@ -54,9 +66,12 @@ func NewNode(id string, kinds []string, p *properties.Properties) (*Node, error)
 //
 // The BloodHound OpenGraph schema limits a node to at most MaxKinds (3) kinds.
 // AddKind returns true if the node has the kind after the call (it was added or
-// was already present) and false if the kind could not be added because the
-// node already holds the maximum number of kinds.
+// was already present). Reserved kinds and additions beyond the maximum
+// are rejected.
 func (n *Node) AddKind(kind string) bool {
+	if IsReservedKind(kind) {
+		return false
+	}
 	if n.HasKind(kind) {
 		return true
 	}
@@ -77,8 +92,9 @@ func (n *Node) RemoveKind(kind string) {
 	}
 }
 
+// GetKinds returns a copy of the node's kinds.
 func (n *Node) GetKinds() []string {
-	return n.kinds
+	return slices.Clone(n.kinds)
 }
 
 // HasKind checks if node has a specific kind/type

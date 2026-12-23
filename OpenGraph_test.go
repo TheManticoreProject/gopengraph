@@ -716,3 +716,26 @@ func TestAddEdgeDeduplicatesReorderedPropertyMatchers(t *testing.T) {
 		t.Fatal("different matching criteria were treated as a duplicate")
 	}
 }
+
+func TestGraphRejectsReservedSourceKindAtJSONBoundary(t *testing.T) {
+	g := gopengraph.NewOpenGraph("Tag_Source")
+	n, err := node.NewNode("A", []string{"Asset"}, nil)
+	if err != nil || !g.AddNode(n) {
+		t.Fatalf("add node: %v", err)
+	}
+	if n.HasKind("Tag_Source") {
+		t.Fatal("reserved source kind added as a node kind")
+	}
+	if _, err := g.ExportJSON(true); err == nil {
+		t.Fatal("export included a reserved source kind")
+	}
+	if _, err := g.ExportJSON(false); err != nil {
+		t.Fatalf("export without metadata failed: %v", err)
+	}
+
+	imported := gopengraph.NewOpenGraph("")
+	const payload = `{"metadata":{"source_kind":"TAG_Source"},"graph":{"nodes":[],"edges":[]}}`
+	if err := imported.FromJSON(payload); err == nil {
+		t.Fatal("import accepted a reserved source kind")
+	}
+}
