@@ -653,3 +653,27 @@ func TestExportJSONKeepsSequencePropertiesAsArrays(t *testing.T) {
 		t.Errorf("stored bytes changed during export: %v (%T)", got, got)
 	}
 }
+
+func TestGraphEqualCountsDuplicateEdgesIndividually(t *testing.T) {
+	makeGraph := func(kinds ...string) *gopengraph.OpenGraph {
+		t.Helper()
+		g := gopengraph.NewOpenGraph("")
+		for _, kind := range kinds {
+			e, err := edge.NewEdge("A", "B", kind, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g.AddEdgeWithoutValidation(e)
+		}
+		return g
+	}
+	left := makeGraph("Links", "Links", "Connects")
+	right := makeGraph("Links", "Connects", "Connects")
+	if left.Equal(right) || right.Equal(left) {
+		t.Fatal("graphs with distinct edge multiplicities compared equal")
+	}
+	equivalent := makeGraph("Links", "Connects", "Links")
+	if !left.Equal(equivalent) || !equivalent.Equal(left) {
+		t.Fatal("identical edge multisets with different order compared unequal")
+	}
+}
