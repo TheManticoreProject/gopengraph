@@ -688,13 +688,23 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 		return fmt.Errorf("failed to parse JSON: %w", err)
 	}
 
+	if openGraphDocument.Graph.Nodes == nil {
+		return fmt.Errorf("graph.nodes must be an array")
+	}
+	if openGraphDocument.Graph.Edges == nil {
+		return fmt.Errorf("graph.edges must be an array")
+	}
+
 	// Adopt source_kind if not already set
 	if g.sourceKind == "" && openGraphDocument.Metadata.SourceKind != "" {
 		g.sourceKind = openGraphDocument.Metadata.SourceKind
 	}
 
 	// Import nodes first
-	for _, n := range openGraphDocument.Graph.Nodes {
+	for i, n := range openGraphDocument.Graph.Nodes {
+		if n.Kinds == nil {
+			return fmt.Errorf("graph.nodes[%d].kinds must be an array", i)
+		}
 		var props *properties.Properties
 		if n.Properties != nil {
 			props = properties.NewPropertiesFromMap(n.Properties)
