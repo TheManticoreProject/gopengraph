@@ -924,8 +924,17 @@ func (g *OpenGraph) Equal(other *OpenGraph) bool {
 			return false
 		}
 	}
-	for _, edge := range g.edges {
-		if !other.HasEdge(edge) {
+	matched := make([]bool, len(other.edges))
+	for _, e := range g.edges {
+		found := false
+		for i, candidate := range other.edges {
+			if !matched[i] && (e == candidate || (e != nil && e.Equal(candidate))) {
+				matched[i] = true
+				found = true
+				break
+			}
+		}
+		if !found {
 			return false
 		}
 	}
