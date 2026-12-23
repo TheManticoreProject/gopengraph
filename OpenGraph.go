@@ -165,7 +165,7 @@ func (g *OpenGraph) RemoveNodeByID(id string) bool {
 	// Remove associated edges
 	newEdges := make([]*edge.Edge, 0)
 	for _, e := range g.edges {
-		if e.GetStartNodeID() != id && e.GetEndNodeID() != id {
+		if !endpointMatchesID(e.GetStart(), id) && !endpointMatchesID(e.GetEnd(), id) {
 			newEdges = append(newEdges, e)
 		}
 	}
@@ -303,7 +303,7 @@ func (g *OpenGraph) GetEdgesByKind(kind string) []*edge.Edge {
 func (g *OpenGraph) GetEdgesFromNode(id string) []*edge.Edge {
 	var edges []*edge.Edge
 	for _, e := range g.edges {
-		if e.GetStartNodeID() == id {
+		if endpointMatchesID(e.GetStart(), id) {
 			edges = append(edges, e)
 		}
 	}
@@ -327,11 +327,25 @@ func (g *OpenGraph) GetEdgesFromNode(id string) []*edge.Edge {
 func (g *OpenGraph) GetEdgesToNode(id string) []*edge.Edge {
 	var edges []*edge.Edge
 	for _, e := range g.edges {
-		if e.GetEndNodeID() == id {
+		if endpointMatchesID(e.GetEnd(), id) {
 			edges = append(edges, e)
 		}
 	}
 	return edges
+}
+
+func endpointMatchesID(endpoint edge.Endpoint, id string) bool {
+	return endpoint.GetMatchBy() == edge.MatchByID && endpoint.GetValue() == id
+}
+
+// localNodeID returns the ID of an explicitly referenced local node.
+func (g *OpenGraph) localNodeID(endpoint edge.Endpoint) (string, bool) {
+	if endpoint.GetMatchBy() != edge.MatchByID {
+		return "", false
+	}
+	id := endpoint.GetValue()
+	_, exists := g.nodes[id]
+	return id, exists
 }
 
 // Metadata operations
@@ -407,8 +421,8 @@ func (g *OpenGraph) FindPaths(startID, endID string, maxDepth int) [][]string {
 
 		seenNeighbors := make(map[string]bool)
 		for _, e := range g.GetEdgesFromNode(current[len(current)-1]) {
-			nextID := e.GetEndNodeID()
-			if seenNeighbors[nextID] || slices.Contains(current, nextID) {
+			nextID, local := g.localNodeID(e.GetEnd())
+			if !local || seenNeighbors[nextID] || slices.Contains(current, nextID) {
 				continue
 			}
 			seenNeighbors[nextID] = true
@@ -454,14 +468,14 @@ func (g *OpenGraph) GetConnectedComponents() []map[string]bool {
 					component[current] = true
 
 					// Add adjacent nodes
-					for _, edge := range g.GetEdgesFromNode(current) {
-						if !visited[edge.GetEndNodeID()] {
-							stack = append(stack, edge.GetEndNodeID())
+					for _, e := range g.GetEdgesFromNode(current) {
+						if id, local := g.localNodeID(e.GetEnd()); local && !visited[id] {
+							stack = append(stack, id)
 						}
 					}
-					for _, edge := range g.GetEdgesToNode(current) {
-						if !visited[edge.GetStartNodeID()] {
-							stack = append(stack, edge.GetStartNodeID())
+					for _, e := range g.GetEdgesToNode(current) {
+						if id, local := g.localNodeID(e.GetStart()); local && !visited[id] {
+							stack = append(stack, id)
 						}
 					}
 				}
