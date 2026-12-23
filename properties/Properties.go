@@ -2,6 +2,7 @@ package properties
 
 import (
 	"fmt"
+	"math"
 	"reflect"
 )
 
@@ -99,12 +100,17 @@ func primitiveCategory(value interface{}) string {
 		return ""
 	}
 
-	switch reflect.TypeOf(value).Kind() {
+	v := reflect.ValueOf(value)
+	switch v.Kind() {
 	case reflect.String:
 		return "string"
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
-		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
-		reflect.Float32, reflect.Float64:
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return "number"
+	case reflect.Float32, reflect.Float64:
+		if math.IsNaN(v.Float()) || math.IsInf(v.Float(), 0) {
+			return ""
+		}
 		return "number"
 	case reflect.Bool:
 		return "boolean"
