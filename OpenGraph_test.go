@@ -528,3 +528,28 @@ func TestFromJSONRejectsConflictingEndpointFields(t *testing.T) {
 		}
 	}
 }
+
+func TestFromJSONPreservesIDEndpointKindFilters(t *testing.T) {
+	const payload = `{"graph":{"nodes":[],"edges":[
+		{"kind":"Links","start":{"value":"A","kind":"Asset"},"end":{"match_by":"id","value":"B","kind":"Item"}},
+		{"kind":"Links","start":{"value":"A","kind":"Other"},"end":{"match_by":"id","value":"B","kind":"Item"}}
+	]}}`
+	g := gopengraph.NewOpenGraph("")
+	if err := g.FromJSON(payload); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Asset", "Other"} {
+		e, err := edge.NewEdgeWithEndpoints(edge.NewEndpointByIDWithKind("A", want), edge.NewEndpointByIDWithKind("B", "Item"), "Links", nil)
+		if err != nil || !g.HasEdge(e) {
+			t.Fatalf("edge with kind filter %q missing: %v", want, err)
+		}
+	}
+	exported, err := g.ExportJSON(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := gopengraph.NewOpenGraph("")
+	if err := second.FromJSON(exported); err != nil || second.GetEdgeCount() != 2 || !second.Equal(g) {
+		t.Fatalf("filters did not round-trip: %v", err)
+	}
+}
