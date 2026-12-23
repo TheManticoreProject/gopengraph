@@ -677,3 +677,18 @@ func TestGraphEqualCountsDuplicateEdgesIndividually(t *testing.T) {
 		t.Fatal("identical edge multisets with different order compared unequal")
 	}
 }
+
+func TestAddNodeRejectsNilAndUninitializedNodes(t *testing.T) {
+	g := gopengraph.NewOpenGraph("Source")
+	for _, n := range []*node.Node{nil, {}} {
+		if g.AddNode(n) {
+			t.Errorf("AddNode accepted invalid node of type %T", n)
+		}
+	}
+	if g.GetNodeCount() != 0 {
+		t.Errorf("invalid insertions changed node count to %d", g.GetNodeCount())
+	}
+	if _, err := g.ExportJSON(false); err != nil {
+		t.Fatalf("graph no longer exports: %v", err)
+	}
+}

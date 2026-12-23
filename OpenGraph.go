@@ -113,6 +113,9 @@ func (g *OpenGraph) AddEdgeWithoutValidation(edge *edge.Edge) bool {
 //	bool: True if the node was successfully added, false if validation failed
 //	      (e.g., node already exists or has an invalid ID).
 func (g *OpenGraph) AddNode(node *node.Node) bool {
+	if node == nil || node.GetID() == "" {
+		return false
+	}
 	if _, exists := g.nodes[node.GetID()]; exists {
 		return false
 	}
