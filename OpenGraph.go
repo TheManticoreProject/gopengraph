@@ -652,10 +652,10 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 		Value    interface{} `json:"value"`
 	}
 	type endpoint struct {
-		Value            string            `json:"value"`
-		MatchBy          string            `json:"match_by"`
-		Kind             string            `json:"kind"`
-		PropertyMatchers []propertyMatcher `json:"property_matchers"`
+		Value            json.RawMessage `json:"value"`
+		MatchBy          string          `json:"match_by"`
+		Kind             string          `json:"kind"`
+		PropertyMatchers json.RawMessage `json:"property_matchers"`
 	}
 	type ogEdge struct {
 		Kind       string                 `json:"kind"`
@@ -672,13 +672,32 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 			matchBy = edge.MatchByID
 		}
 		switch matchBy {
-		case edge.MatchByID:
-			return edge.NewEndpointByID(ep.Value), nil
-		case edge.MatchByName:
-			return edge.NewEndpointByName(ep.Value, ep.Kind), nil
+		case edge.MatchByID, edge.MatchByName:
+			if ep.PropertyMatchers != nil {
+				return edge.Endpoint{}, fmt.Errorf("property_matchers is forbidden with match_by %q", matchBy)
+			}
+			var value string
+			if ep.Value != nil {
+				if err := json.Unmarshal(ep.Value, &value); err != nil {
+					return edge.Endpoint{}, fmt.Errorf("invalid value: %w", err)
+				}
+			}
+			if matchBy == edge.MatchByID {
+				return edge.NewEndpointByID(value), nil
+			}
+			return edge.NewEndpointByName(value, ep.Kind), nil
 		case edge.MatchByProperty:
-			matchers := make([]edge.PropertyMatcher, 0, len(ep.PropertyMatchers))
-			for _, m := range ep.PropertyMatchers {
+			if ep.Value != nil {
+				return edge.Endpoint{}, fmt.Errorf("value is forbidden with match_by %q", matchBy)
+			}
+			var decoded []propertyMatcher
+			if ep.PropertyMatchers != nil {
+				if err := json.Unmarshal(ep.PropertyMatchers, &decoded); err != nil {
+					return edge.Endpoint{}, fmt.Errorf("invalid property_matchers: %w", err)
+				}
+			}
+			matchers := make([]edge.PropertyMatcher, 0, len(decoded))
+			for _, m := range decoded {
 				matchers = append(matchers, edge.PropertyMatcher{Key: m.Key, Operator: m.Operator, Value: m.Value})
 			}
 			return edge.NewEndpointByProperty(matchers, ep.Kind), nil
