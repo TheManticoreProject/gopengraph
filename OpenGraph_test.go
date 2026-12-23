@@ -754,3 +754,36 @@ func TestNodeIDRejectsColons(t *testing.T) {
 		t.Error("invalid node ID changed the graph")
 	}
 }
+
+func TestFromJSONValidatesMetadata(t *testing.T) {
+	const graph = `"graph":{"nodes":[],"edges":[]}`
+	for _, tc := range []struct {
+		metadata, want string
+	}{
+		{`null`, "metadata must be an object"},
+		{`[]`, "metadata must be an object"},
+		{`"Source"`, "metadata must be an object"},
+		{`{"source_kind":"Demo","other":true}`, `unsupported metadata field "other"`},
+		{`{"Source_Kind":"Demo"}`, `unsupported metadata field "Source_Kind"`},
+		{`{"source_kind":12}`, "invalid metadata.source_kind"},
+	} {
+		g := gopengraph.NewOpenGraph("")
+		err := g.FromJSON(`{"metadata":` + tc.metadata + `,` + graph + `}`)
+		if err == nil || !strings.Contains(err.Error(), tc.want) || g.GetSourceKind() != "" {
+			t.Errorf("metadata %s: got %v and source kind %q, want %q and no source kind", tc.metadata, err, g.GetSourceKind(), tc.want)
+		}
+	}
+
+	g := gopengraph.NewOpenGraph("")
+	for _, payload := range []string{`{` + graph + `}`, `{"metadata":{},` + graph + `}`, `{"metadata":{"source_kind":null},` + graph + `}`} {
+		if err := g.FromJSON(payload); err != nil || g.GetSourceKind() != "" {
+			t.Errorf("valid empty metadata %s gave %v and source kind %q", payload, err, g.GetSourceKind())
+		}
+	}
+	if err := g.FromJSON(`{"metadata":{"source_kind":"Demo"},` + graph + `}`); err != nil || g.GetSourceKind() != "Demo" {
+		t.Errorf("valid source kind not adopted: %v", err)
+	}
+	if err := g.FromJSON(`{"metadata":{"source_kind":"Other"},` + graph + `}`); err != nil || g.GetSourceKind() != "Demo" {
+		t.Errorf("existing source kind not preserved: %v", err)
+	}
+}
