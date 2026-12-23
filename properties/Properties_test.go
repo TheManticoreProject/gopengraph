@@ -1,6 +1,7 @@
 package properties_test
 
 import (
+	"math"
 	"reflect"
 	"testing"
 
@@ -313,5 +314,24 @@ func BenchmarkHasProperty(b *testing.B) {
 	p := properties.NewPropertiesFromMap(map[string]interface{}{"key": "value"})
 	for i := 0; i < b.N; i++ {
 		p.HasProperty("key")
+	}
+}
+
+func TestNonFinitePropertyValuesAreInvalid(t *testing.T) {
+	type temperature float32
+	p := properties.NewProperties()
+	for _, value := range []interface{}{
+		math.NaN(), math.Inf(1), math.Inf(-1),
+		temperature(math.Inf(1)), []float64{1, math.NaN()},
+		[1]float32{float32(math.Inf(-1))}, []interface{}{1, math.Inf(1)},
+	} {
+		if p.IsPropertyValueValid(value) {
+			t.Errorf("non-finite property accepted: %v (%T)", value, value)
+		}
+	}
+	for _, value := range []interface{}{math.MaxFloat64, math.SmallestNonzeroFloat64, temperature(1.25)} {
+		if !p.IsPropertyValueValid(value) {
+			t.Errorf("finite property rejected: %v (%T)", value, value)
+		}
 	}
 }
