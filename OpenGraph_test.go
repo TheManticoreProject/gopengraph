@@ -612,3 +612,44 @@ func TestFromJSONPreservesLargeNumbers(t *testing.T) {
 		}
 	}
 }
+
+func TestExportJSONKeepsSequencePropertiesAsArrays(t *testing.T) {
+	type octet uint8
+	type octets []octet
+	g := gopengraph.NewOpenGraph("")
+	props := properties.NewPropertiesFromMap(map[string]interface{}{
+		"bytes": []byte{1, 2}, "namedBytes": octets{3, 255},
+		"nilInts": []int(nil), "emptyBytes": []byte{},
+	})
+	n, err := node.NewNode("A", nil, props)
+	if err != nil || !g.AddNode(n) {
+		t.Fatalf("add node: %v", err)
+	}
+	e, err := edge.NewEdge("A", "A", "Links", props)
+	if err != nil || !g.AddEdge(e) {
+		t.Fatalf("add edge: %v", err)
+	}
+
+	data, err := g.ExportJSON(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document struct {
+		Graph struct {
+			Nodes []struct{ Properties map[string][]int }
+			Edges []struct{ Properties map[string][]int }
+		}
+	}
+	if err := json.Unmarshal([]byte(data), &document); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]int{"bytes": {1, 2}, "namedBytes": {3, 255}, "nilInts": {}, "emptyBytes": {}}
+	for _, got := range []map[string][]int{document.Graph.Nodes[0].Properties, document.Graph.Edges[0].Properties} {
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("exported properties = %v, want %v", got, want)
+		}
+	}
+	if got := props.GetProperty("bytes"); !reflect.DeepEqual(got, []byte{1, 2}) {
+		t.Errorf("stored bytes changed during export: %v (%T)", got, got)
+	}
+}

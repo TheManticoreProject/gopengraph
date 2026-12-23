@@ -120,7 +120,7 @@ func (n *Node) ToDict() map[string]interface{} {
 	return map[string]interface{}{
 		"id":         n.id,
 		"kinds":      append([]string{}, n.kinds...),
-		"properties": n.properties.GetAllProperties(),
+		"properties": n.properties.ToDict(),
 	}
 }
 

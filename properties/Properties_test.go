@@ -337,6 +337,35 @@ func TestNonFinitePropertyValuesAreInvalid(t *testing.T) {
 	}
 }
 
+type jsonStringSlice []string
+
+func (jsonStringSlice) MarshalJSON() ([]byte, error) {
+	return []byte(`"substituted"`), nil
+}
+
+type textStringSlice []string
+
+func (textStringSlice) MarshalText() ([]byte, error) {
+	return []byte("substituted"), nil
+}
+
+func TestToDictKeepsCustomSlicesAsArrays(t *testing.T) {
+	p := properties.NewPropertiesFromMap(map[string]interface{}{
+		"json": jsonStringSlice{"a", "b"},
+		"text": textStringSlice{"c"},
+	})
+	data, err := json.Marshal(p.ToDict())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(data), `{"json":["a","b"],"text":["c"]}`; got != want {
+		t.Errorf("marshaled properties = %s, want %s", got, want)
+	}
+	if _, ok := p.GetAllProperties()["json"].(jsonStringSlice); !ok {
+		t.Error("property snapshot lost the caller's slice type")
+	}
+}
+
 func TestJSONNumberProperties(t *testing.T) {
 	p := properties.NewProperties()
 	for _, value := range []interface{}{json.Number("1e1000"), []interface{}{json.Number("9007199254740993"), 1}} {

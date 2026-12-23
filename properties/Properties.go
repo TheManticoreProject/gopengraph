@@ -1,6 +1,7 @@
 package properties
 
 import (
+	"encoding"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -157,7 +158,29 @@ func isHomogeneousPrimitiveSequence(v reflect.Value) bool {
 
 // ToDict converts properties to map for JSON serialization
 func (p *Properties) ToDict() map[string]interface{} {
-	return p.GetAllProperties()
+	result := p.GetAllProperties()
+	for key, value := range result {
+		v := reflect.ValueOf(value)
+		if v.Kind() != reflect.Slice {
+			continue
+		}
+		switch {
+		case v.IsNil():
+			result[key] = []interface{}{}
+		case v.Type().Elem().Kind() == reflect.Uint8:
+			// encoding/json encodes byte slices as base64 strings.
+			array := make([]uint64, v.Len())
+			for i := range array {
+				array[i] = v.Index(i).Uint()
+			}
+			result[key] = array
+		case v.Type().Implements(reflect.TypeFor[json.Marshaler]()),
+			v.Type().Implements(reflect.TypeFor[encoding.TextMarshaler]()):
+			// A slice's own marshaler can replace the array with another shape.
+			result[key] = v.Convert(reflect.SliceOf(v.Type().Elem())).Interface()
+		}
+	}
+	return result
 }
 
 // Len returns the number of properties
