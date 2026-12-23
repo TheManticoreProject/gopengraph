@@ -553,3 +553,24 @@ func TestFromJSONPreservesIDEndpointKindFilters(t *testing.T) {
 		t.Fatalf("filters did not round-trip: %v", err)
 	}
 }
+
+func TestNumericPropertyMatcherSurvivesJSONRoundTrip(t *testing.T) {
+	g := gopengraph.NewOpenGraph("")
+	end := edge.NewEndpointByProperty([]edge.PropertyMatcher{{Key: "count", Operator: "equals", Value: 7}}, "")
+	e, err := edge.NewEdgeWithEndpoints(edge.NewEndpointByID("A"), end, "Links", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.AddEdgeWithoutValidation(e)
+	data, err := g.ExportJSON(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	imported := gopengraph.NewOpenGraph("")
+	if err := imported.FromJSON(data); err != nil {
+		t.Fatal(err)
+	}
+	if !imported.HasEdge(e) || !g.Equal(imported) || !imported.Equal(g) {
+		t.Fatal("numeric matcher changed edge identity after JSON round trip")
+	}
+}

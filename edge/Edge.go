@@ -1,7 +1,10 @@
 package edge
 
 import (
+	"encoding/json"
 	"fmt"
+	"math/big"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -174,11 +177,80 @@ func (e Endpoint) Equal(other Endpoint) bool {
 		return false
 	}
 	for i := range e.propertyMatchers {
-		if e.propertyMatchers[i] != other.propertyMatchers[i] {
+		if !e.propertyMatchers[i].equal(other.propertyMatchers[i]) {
 			return false
 		}
 	}
 	return true
+}
+
+func (m PropertyMatcher) equal(other PropertyMatcher) bool {
+	if m.Key != other.Key || m.Operator != other.Operator {
+		return false
+	}
+	if reflect.DeepEqual(m.Value, other.Value) {
+		return true
+	}
+
+	left, right := matcherNumber(m.Value), matcherNumber(other.Value)
+	if left == "" || right == "" {
+		return false
+	}
+	if left == right {
+		return true
+	}
+	leftDigits, leftExponent := decimalParts(left)
+	rightDigits, rightExponent := decimalParts(right)
+	return leftDigits == rightDigits && leftExponent.Cmp(&rightExponent) == 0
+}
+
+// matcherNumber uses the JSON representation so native floats compare equal
+// to the numbers they produce on export, including float32 values.
+func matcherNumber(value interface{}) string {
+	if _, ok := value.(json.Number); !ok {
+		switch reflect.ValueOf(value).Kind() {
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+			reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+			reflect.Float32, reflect.Float64:
+		default:
+			return ""
+		}
+	}
+	encoded, err := json.Marshal(value)
+	if err != nil || len(encoded) == 0 || !strings.ContainsRune("-0123456789", rune(encoded[0])) {
+		return ""
+	}
+	return string(encoded)
+}
+
+// decimalParts reduces a JSON number to signed digits and a power of ten
+// without expanding the exponent or rounding through a float.
+func decimalParts(number string) (string, big.Int) {
+	var exponent big.Int
+	if i := strings.IndexAny(number, "eE"); i >= 0 {
+		exponent.SetString(number[i+1:], 10)
+		number = number[:i]
+	}
+	negative := strings.HasPrefix(number, "-")
+	number = strings.TrimPrefix(number, "-")
+	fractionDigits := 0
+	if i := strings.IndexByte(number, '.'); i >= 0 {
+		fractionDigits = len(number) - i - 1
+		number = number[:i] + number[i+1:]
+	}
+	number = strings.TrimLeft(number, "0")
+	if number == "" {
+		exponent.SetInt64(0)
+		return "0", exponent
+	}
+	digits := strings.TrimRight(number, "0")
+	var adjustment big.Int
+	adjustment.SetInt64(int64(len(number) - len(digits) - fractionDigits))
+	exponent.Add(&exponent, &adjustment)
+	if negative {
+		digits = "-" + digits
+	}
+	return digits, exponent
 }
 
 // Edge represents a directed edge in the OpenGraph.

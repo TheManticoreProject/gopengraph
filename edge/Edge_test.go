@@ -1,6 +1,7 @@
 package edge_test
 
 import (
+	"encoding/json"
 	"math"
 	"testing"
 
@@ -330,6 +331,30 @@ func TestPropertyMatcherValidation(t *testing.T) {
 		_, err := edge.NewEdgeWithEndpoints(start, edge.NewEndpointByID("A"), "Links", nil)
 		if (err == nil) != tc.valid {
 			t.Errorf("matcher %q %v (%T): got %v, valid = %t", tc.operator, tc.value, tc.value, err, tc.valid)
+		}
+	}
+}
+
+func TestNumericPropertyMatcherEquality(t *testing.T) {
+	for _, tc := range []struct {
+		left, right interface{}
+		want        bool
+	}{
+		{7, float64(7), true},
+		{7, json.Number("7.0"), true},
+		{float32(0.1), json.Number("0.1"), true},
+		{json.Number("-0e10000"), uint64(0), true},
+		{json.Number("10e1000000000"), json.Number("1E+1000000001"), true},
+		{uint64(9007199254740993), json.Number("9007199254740993"), true},
+		{uint64(9007199254740993), json.Number("9007199254740992"), false},
+		{json.Number("1e1000000000"), json.Number("1e1000000001"), false},
+		{json.Number("1"), "1", false},
+		{json.Number("1"), true, false},
+	} {
+		left := edge.NewEndpointByProperty([]edge.PropertyMatcher{{Key: "count", Operator: "equals", Value: tc.left}}, "")
+		right := edge.NewEndpointByProperty([]edge.PropertyMatcher{{Key: "count", Operator: "equals", Value: tc.right}}, "")
+		if got, reverse := left.Equal(right), right.Equal(left); got != tc.want || reverse != tc.want {
+			t.Errorf("equality of %v (%T) and %v (%T) = %t/%t, want %t", tc.left, tc.left, tc.right, tc.right, got, reverse, tc.want)
 		}
 	}
 }
