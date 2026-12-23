@@ -560,6 +560,10 @@ func (g *OpenGraph) ValidateGraph() []string {
 //	        (e.g., nodes or edges do not exist or have an invalid ID).
 //	error: An error if the JSON is not returned.
 func (g *OpenGraph) ExportJSON(includeMetadata bool) (string, error) {
+	if includeMetadata && node.IsReservedKind(g.sourceKind) {
+		return "", fmt.Errorf("source_kind %q must not use the reserved tag_ prefix", g.sourceKind)
+	}
+
 	graphData := make(map[string]interface{})
 	graphContent := make(map[string]interface{})
 
@@ -743,6 +747,10 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 	}
 	if openGraphDocument.Graph.Edges == nil {
 		return fmt.Errorf("graph.edges must be an array")
+	}
+
+	if node.IsReservedKind(openGraphDocument.Metadata.SourceKind) {
+		return fmt.Errorf("source_kind %q must not use the reserved tag_ prefix", openGraphDocument.Metadata.SourceKind)
 	}
 
 	// Stage collection changes independently. Import only mutates newly built

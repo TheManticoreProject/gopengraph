@@ -239,3 +239,24 @@ func contains(slice []string, str string) bool {
 	}
 	return false
 }
+
+func TestReservedNodeKindPrefix(t *testing.T) {
+	kinds := []string{"Asset", "Custom_tag_Item"}
+	n, err := node.NewNode("A", kinds, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, reserved := range []string{"tag_", "Tag_Example", "TAG_Example", "tAg_Example"} {
+		if _, err := node.NewNode("A", []string{reserved}, nil); err == nil {
+			t.Errorf("NewNode accepted reserved kind %q", reserved)
+		}
+		if n.AddKind(reserved) {
+			t.Errorf("AddKind accepted reserved kind %q", reserved)
+		}
+	}
+	kinds[0] = "tag_input"
+	n.GetKinds()[0] = "tag_output"
+	if !n.HasKind("Asset") || len(n.GetKinds()) != 2 {
+		t.Errorf("node kinds changed outside AddKind: %v", n.GetKinds())
+	}
+}
