@@ -683,7 +683,7 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 				}
 			}
 			if matchBy == edge.MatchByID {
-				return edge.NewEndpointByID(value), nil
+				return edge.NewEndpointByIDWithKind(value, ep.Kind), nil
 			}
 			return edge.NewEndpointByName(value, ep.Kind), nil
 		case edge.MatchByProperty:

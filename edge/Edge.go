@@ -67,7 +67,13 @@ type Endpoint struct {
 
 // NewEndpointByID creates an endpoint resolved by node id.
 func NewEndpointByID(value string) Endpoint {
-	return Endpoint{matchBy: MatchByID, value: value}
+	return NewEndpointByIDWithKind(value, "")
+}
+
+// NewEndpointByIDWithKind creates an endpoint resolved by node id, optionally
+// filtering matches by kind.
+func NewEndpointByIDWithKind(value string, kind string) Endpoint {
+	return Endpoint{matchBy: MatchByID, value: value, kind: kind}
 }
 
 // NewEndpointByName creates an endpoint resolved by name. kind is optional and
