@@ -452,3 +452,33 @@ func TestFromJSONInvalidPropertyReturnsError(t *testing.T) {
 		}
 	}
 }
+
+func TestFromJSONLeavesGraphUnchangedOnFailure(t *testing.T) {
+	g := gopengraph.NewOpenGraph("")
+	existing, err := node.NewNode("existing", nil, nil)
+	if err != nil || !g.AddNode(existing) {
+		t.Fatalf("add existing node: %v", err)
+	}
+	existingEdge, err := edge.NewEdge("existing", "existing", "Links", nil)
+	if err != nil || !g.AddEdge(existingEdge) {
+		t.Fatalf("add existing edge: %v", err)
+	}
+
+	for _, payload := range []string{
+		`{"metadata":{"source_kind":"Imported"},"graph":{"nodes":[{"id":"A","kinds":[]},{"id":"","kinds":[]}],"edges":[]}}`,
+		`{"metadata":{"source_kind":"Imported"},"graph":{"nodes":[{"id":"A","kinds":[]}],"edges":[{"kind":"Links","start":{"value":"A"},"end":{"value":"existing"}},{"kind":"!","start":{"value":"A"},"end":{"value":"existing"}}]}}`,
+	} {
+		if err := g.FromJSON(payload); err == nil {
+			t.Fatalf("FromJSON(%s) succeeded unexpectedly", payload)
+		}
+		if g.GetSourceKind() != "" || g.GetNodeCount() != 1 || g.GetNode("existing") != existing ||
+			len(existing.GetKinds()) != 0 || g.GetEdgeCount() != 1 || !g.HasEdge(existingEdge) {
+			t.Fatalf("graph changed after rejecting %s", payload)
+		}
+	}
+
+	const valid = `{"metadata":{"source_kind":"Imported"},"graph":{"nodes":[{"id":"A","kinds":[]}],"edges":[{"kind":"Links","start":{"value":"A"},"end":{"value":"existing"}}]}}`
+	if err := g.FromJSON(valid); err != nil || g.GetSourceKind() != "Imported" || g.GetEdgeCount() != 2 || !g.GetNode("A").HasKind("Imported") {
+		t.Fatalf("successful retry did not commit the staged changes: %v", err)
+	}
+}

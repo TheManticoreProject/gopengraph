@@ -3,6 +3,7 @@ package gopengraph
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 
@@ -636,7 +637,7 @@ func importProperties(values map[string]interface{}) (*properties.Properties, er
 // followed by edges. Existing nodes are left unchanged and duplicate edges are skipped.
 //
 // If metadata.source_kind is present and the current graph has no source kind set,
-// it will be adopted.
+// it will be adopted. An error leaves the graph unchanged.
 func (g *OpenGraph) FromJSON(jsonData string) error {
 	// Temporary structures to unmarshal incoming JSON
 	type ogNode struct {
@@ -706,9 +707,15 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 		return fmt.Errorf("graph.edges must be an array")
 	}
 
+	// Stage collection changes independently. Import only mutates newly built
+	// nodes, so the existing node and edge objects can be shared.
+	staged := NewOpenGraph(g.sourceKind)
+	maps.Copy(staged.nodes, g.nodes)
+	staged.edges = slices.Clone(g.edges)
+
 	// Adopt source_kind if not already set
-	if g.sourceKind == "" && openGraphDocument.Metadata.SourceKind != "" {
-		g.sourceKind = openGraphDocument.Metadata.SourceKind
+	if staged.sourceKind == "" && openGraphDocument.Metadata.SourceKind != "" {
+		staged.sourceKind = openGraphDocument.Metadata.SourceKind
 	}
 
 	// Import nodes first
@@ -726,7 +733,7 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 			return fmt.Errorf("invalid node '%s': %w", n.ID, err)
 		}
 		// Append semantics: skip duplicates silently
-		_ = g.AddNode(newNode)
+		_ = staged.AddNode(newNode)
 	}
 
 	// Then import edges
@@ -750,8 +757,10 @@ func (g *OpenGraph) FromJSON(jsonData string) error {
 			return fmt.Errorf("invalid edge (kind '%s'): %w", e.Kind, err)
 		}
 		// Append semantics: skip duplicates and require id-matched nodes to exist
-		_ = g.AddEdge(newEdge)
+		_ = staged.AddEdge(newEdge)
 	}
+
+	*g = *staged
 
 	return nil
 }
